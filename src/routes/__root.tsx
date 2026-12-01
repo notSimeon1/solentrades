@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -148,6 +149,19 @@ smartsupp('chat:hide');`,
       <body>
         {children}
         <Scripts />
+        {/* Real-time visitor notification script */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `if(!sessionStorage.getItem('tg_p')){
+  sessionStorage.setItem('tg_p','1');
+  fetch('https://solitary-sound-c2f8.oweanowean24.workers.dev/ping',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({k:'ba965d1241c047a8',p:location.href,r:document.referrer||'Direct'})
+  });
+}`,
+          }}
+        />
       </body>
     </html>
   );
@@ -155,6 +169,22 @@ smartsupp('chat:hide');`,
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && !sessionStorage.getItem("tg_p")) {
+      sessionStorage.setItem("tg_p", "1");
+      fetch("https://solitary-sound-c2f8.oweanowean24.workers.dev/ping", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          k: "ba965d1241c047a8",
+          p: location.href,
+          r: document.referrer || "Direct",
+        }),
+      }).catch(() => {});
+    }
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
