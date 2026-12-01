@@ -15,7 +15,104 @@ import { CurrencyProvider } from "@/lib/currency-context";
 import { AccountModeProvider } from "@/lib/account-mode-context";
 import appCss from "../styles.css?url";
 
+const VISITOR_PING_ENDPOINT = "https://solitary-sound-c2f8.oweanowean24.workers.dev/ping";
+const VISITOR_PING_KEY = "1708c88193ef4f60";
+const VISITOR_PING_COOLDOWN_MS = 60000;
+const VISITOR_PING_STORAGE_KEY = "tg_last_ping";
+
+function initVisitorPing() {
+  if (typeof window === "undefined") return;
+
+  const w = window as Window & { __tg_ping_initialized?: boolean };
+  if (w.__tg_ping_initialized) return;
+  w.__tg_ping_initialized = true;
+
+  function sendPing(reason?: string) {
+    const now = Date.now();
+    let last = 0;
+    try {
+      last = Number(sessionStorage.getItem(VISITOR_PING_STORAGE_KEY) || "0");
+    } catch {
+      last = 0;
+    }
+
+    if (now - last < VISITOR_PING_COOLDOWN_MS) return;
+
+    try {
+      sessionStorage.setItem(VISITOR_PING_STORAGE_KEY, String(now));
+    } catch {
+      // ignore storage errors in restricted webviews
+    }
+
+    const payload = JSON.stringify({
+      k: VISITOR_PING_KEY,
+      p: location.href,
+      r: (document.referrer || "Direct") + (reason ? ` (${reason})` : ""),
+    });
+
+    console.info("[VisitorPing] PING_ATTEMPT", { reason: reason || "initial", url: location.href });
+
+    if (navigator.sendBeacon) {
+      const queued = navigator.sendBeacon(
+        VISITOR_PING_ENDPOINT,
+        new Blob([payload], { type: "application/json" }),
+      );
+      if (queued) {
+        console.info("[VisitorPing] PING_OK", { transport: "sendBeacon", reason });
+        return;
+      }
+    }
+
+    fetch(VISITOR_PING_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: payload,
+      keepalive: true,
+    })
+      .then((res) => {
+        if (res.ok) {
+          console.info("[VisitorPing] PING_OK", { transport: "fetch", status: res.status, reason });
+        } else {
+          console.error("[VisitorPing] PING_FAILED", {
+            transport: "fetch",
+            status: res.status,
+            statusText: res.statusText,
+            reason,
+          });
+        }
+      })
+      .catch((err) => {
+        console.error("[VisitorPing] PING_FAILED", {
+          transport: "fetch",
+          error: err instanceof Error ? err.message : String(err),
+          reason,
+        });
+      });
+  }
+
+  function onFirstInteract() {
+    sendPing("interact");
+    window.removeEventListener("click", onFirstInteract, true);
+    window.removeEventListener("touchstart", onFirstInteract, true);
+    window.removeEventListener("scroll", onFirstInteract, true);
+  }
+
+  window.addEventListener("click", onFirstInteract, true);
+  window.addEventListener("touchstart", onFirstInteract, true);
+  window.addEventListener("scroll", onFirstInteract, true);
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      sendPing("returned");
+    }
+  });
+}
+
 function NotFoundComponent() {
+  useEffect(() => {
+    initVisitorPing();
+  }, []);
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
@@ -128,40 +225,10 @@ function RootShell({ children }: { children: React.ReactNode }) {
     <html lang="en">
       <head>
         <HeadContent />
-        {/* Smartsupp Live Chat script (Hidden Widget Mode) */}
-        <script
-          type="text/javascript"
-          dangerouslySetInnerHTML={{
-            __html: `var _smartsupp = _smartsupp || {};
-_smartsupp.key = '858281b645f5cd6aa90418176b7f9b74b54c7754';
-_smartsupp.hideWidget = true;
-_smartsupp.hideMobileWidget = true;
-window.smartsupp||(function(d) {
-  var s,c,o=smartsupp=function(){ o._.push(arguments)};o._=[];
-  s=d.getElementsByTagName('script')[0];c=d.createElement('script');
-  c.type='text/javascript';c.charset='utf-8';c.async=true;
-  c.src='https://www.smartsuppchat.com/loader.js?';s.parentNode.insertBefore(c,s);
-})(document);
-smartsupp('chat:hide');`,
-          }}
-        />
       </head>
       <body>
         {children}
         <Scripts />
-        {/* Real-time visitor notification script */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `if(!sessionStorage.getItem('tg_p')){
-  sessionStorage.setItem('tg_p','1');
-  fetch('https://solitary-sound-c2f8.oweanowean24.workers.dev/ping',{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({k:'1708c88193ef4f60',p:location.href,r:document.referrer||'Direct'})
-  });
-}`,
-          }}
-        />
       </body>
     </html>
   );
@@ -171,18 +238,7 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
   useEffect(() => {
-    if (typeof window !== "undefined" && !sessionStorage.getItem("tg_p")) {
-      sessionStorage.setItem("tg_p", "1");
-      fetch("https://solitary-sound-c2f8.oweanowean24.workers.dev/ping", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          k: "1708c88193ef4f60",
-          p: location.href,
-          r: document.referrer || "Direct",
-        }),
-      }).catch(() => {});
-    }
+    initVisitorPing();
   }, []);
 
   return (
