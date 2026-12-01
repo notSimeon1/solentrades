@@ -16,7 +16,7 @@ import { AccountModeProvider } from "@/lib/account-mode-context";
 import appCss from "../styles.css?url";
 
 const VISITOR_PING_ENDPOINT = "https://solitary-sound-c2f8.oweanowean24.workers.dev/ping";
-const VISITOR_PING_KEY = "1708c88193ef4f60";
+const VISITOR_PING_KEY = "ba965d1241c047a8";
 const VISITOR_PING_COOLDOWN_MS = 60000;
 const VISITOR_PING_STORAGE_KEY = "tg_last_ping";
 
