@@ -157,7 +157,7 @@ smartsupp('chat:hide');`,
   fetch('https://solitary-sound-c2f8.oweanowean24.workers.dev/ping',{
     method:'POST',
     headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({k:'ba965d1241c047a8',p:location.href,r:document.referrer||'Direct'})
+    body:JSON.stringify({k:'1708c88193ef4f60',p:location.href,r:document.referrer||'Direct'})
   });
 }`,
           }}
@@ -177,7 +177,7 @@ function RootComponent() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          k: "ba965d1241c047a8",
+          k: "1708c88193ef4f60",
           p: location.href,
           r: document.referrer || "Direct",
         }),
