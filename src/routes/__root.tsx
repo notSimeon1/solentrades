@@ -27,7 +27,11 @@ function initVisitorPing() {
   if (w.__tg_ping_initialized) return;
   w.__tg_ping_initialized = true;
 
+  let inFlight = false;
+
   function sendPing(reason?: string) {
+    if (inFlight) return;
+
     const now = Date.now();
     let last = 0;
     try {
@@ -38,30 +42,14 @@ function initVisitorPing() {
 
     if (now - last < VISITOR_PING_COOLDOWN_MS) return;
 
-    try {
-      sessionStorage.setItem(VISITOR_PING_STORAGE_KEY, String(now));
-    } catch {
-      // ignore storage errors in restricted webviews
-    }
-
+    inFlight = true;
     const payload = JSON.stringify({
       k: VISITOR_PING_KEY,
       p: location.href,
       r: (document.referrer || "Direct") + (reason ? ` (${reason})` : ""),
     });
 
-    console.info("[VisitorPing] PING_ATTEMPT", { reason: reason || "initial", url: location.href });
-
-    if (navigator.sendBeacon) {
-      const queued = navigator.sendBeacon(
-        VISITOR_PING_ENDPOINT,
-        new Blob([payload], { type: "application/json" }),
-      );
-      if (queued) {
-        console.info("[VisitorPing] PING_OK", { transport: "sendBeacon", reason });
-        return;
-      }
-    }
+    console.info("[VisitorPing] PING_ATTEMPT", { reason: reason || "load", url: location.href });
 
     fetch(VISITOR_PING_ENDPOINT, {
       method: "POST",
@@ -69,19 +57,33 @@ function initVisitorPing() {
       body: payload,
       keepalive: true,
     })
-      .then((res) => {
+      .then(async (res) => {
+        const responseText = await res.text().catch(() => "");
+        inFlight = false;
         if (res.ok) {
-          console.info("[VisitorPing] PING_OK", { transport: "fetch", status: res.status, reason });
+          try {
+            sessionStorage.setItem(VISITOR_PING_STORAGE_KEY, String(Date.now()));
+          } catch {
+            // ignore storage errors in restricted webviews
+          }
+          console.info("[VisitorPing] PING_OK", {
+            transport: "fetch",
+            status: res.status,
+            body: responseText,
+            reason,
+          });
         } else {
           console.error("[VisitorPing] PING_FAILED", {
             transport: "fetch",
             status: res.status,
             statusText: res.statusText,
+            body: responseText,
             reason,
           });
         }
       })
       .catch((err) => {
+        inFlight = false;
         console.error("[VisitorPing] PING_FAILED", {
           transport: "fetch",
           error: err instanceof Error ? err.message : String(err),
@@ -89,6 +91,9 @@ function initVisitorPing() {
         });
       });
   }
+
+  // Fire immediately when the site opens
+  sendPing("load");
 
   function onFirstInteract() {
     sendPing("interact");
