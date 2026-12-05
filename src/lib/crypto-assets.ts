@@ -34,6 +34,8 @@ export const CRYPTO_FALLBACK_PRICES: Record<string, number> = {
   XRP: 2.45,
   ADA: 0.85,
   DOGE: 0.28,
+  LTC: 85,
+  TRX: 0.24,
   USDT: 1.0,
   USDC: 1.0,
 };

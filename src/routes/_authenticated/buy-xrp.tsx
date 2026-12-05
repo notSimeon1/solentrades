@@ -123,17 +123,6 @@ const FALLBACK_METHODS: PaymentMethod[] = [
     sort_order: 6,
   },
   {
-    id: "bank_wire",
-    method_name: "Bank Wire / ACH",
-    method_key: "bank_wire",
-    recipient_name: "Solen Trades Global Custody",
-    identifier_label: "Routing / Account",
-    identifier: "Routing: 021000021 | Acc: 9874102938",
-    cash_app_link: null,
-    memo_note: "Same-day Fedwire or domestic ACH transfer.",
-    sort_order: 7,
-  },
-  {
     id: "card",
     method_name: "Credit / Debit Card",
     method_key: "card",
@@ -234,7 +223,7 @@ function BuyXrpPage() {
     (parseFloat(siteSettings?.payment_expiry_hours ?? "") || DEFAULT_EXPIRY_SECONDS / 3600) * 3600,
   );
 
-  // Load payment methods from DB (fallback to hardcoded if empty)
+  // Load payment methods from DB (excluding any bank/wire methods; fallback to hardcoded if empty)
   useEffect(() => {
     (async () => {
       try {
@@ -243,7 +232,10 @@ function BuyXrpPage() {
           .select("*")
           .eq("is_active", true)
           .order("sort_order" as never);
-        setMethods(data && data.length > 0 ? (data as PaymentMethod[]) : FALLBACK_METHODS);
+        const filtered = ((data ?? []) as PaymentMethod[]).filter(
+          (m) => !/bank|wire/i.test(`${m.method_key} ${m.method_name}`),
+        );
+        setMethods(filtered.length > 0 ? filtered : FALLBACK_METHODS);
       } catch {
         setMethods(FALLBACK_METHODS);
       } finally {
@@ -536,7 +528,9 @@ function BuyXrpPage() {
             <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-foreground">Select payment method</h2>
-                <span className="text-xs text-muted-foreground">8 Instant Gateways</span>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {methods.length} Instant Gateways
+                </span>
               </div>
 
               {loadingMethods ? (

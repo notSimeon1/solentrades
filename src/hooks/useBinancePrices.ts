@@ -31,7 +31,10 @@ const FALLBACK_PRICES: Record<string, { price: number; change: number }> = {
   ADAUSDT: { price: 0.19, change: -1.49 },
   MNTUSDT: { price: 0.78, change: 0.2 },
   DOGEUSDT: { price: 0.07, change: -0.04 },
+  LTCUSDT: { price: 85.0, change: 0.4 },
+  TRXUSDT: { price: 0.24, change: 0.3 },
   USDTUSDT: { price: 1.0, change: 0.0 },
+  USDCUSDT: { price: 1.0, change: 0.0 },
 };
 
 export function useBinancePrices(symbols: string[] = DEFAULT_SYMBOLS) {
@@ -52,6 +55,7 @@ export function useBinancePrices(symbols: string[] = DEFAULT_SYMBOLS) {
         symbols.map((s) => {
           const u = s.toUpperCase().trim();
           if (u === "USDT") return "USDTUSDT";
+          if (u === "USDC") return "USDCUSDT";
           return u.endsWith("USDT") ? u : `${u}USDT`;
         }),
       ),
@@ -93,11 +97,15 @@ export function useBinancePrices(symbols: string[] = DEFAULT_SYMBOLS) {
     // 1. Fetch via Server-Side Proxy
     const fetchRestPrices = async () => {
       if (document.hidden) return;
-      // Prepare USDT default
+      // Prepare stablecoin defaults
       updateTicker("USDTUSDT", 1.0, 0, 1.0, 1.0, 1000000);
+      updateTicker("USDCUSDT", 1.0, 0, 1.0, 1.0, 1000000);
 
-      const binanceSymbols = cleanSymbols.filter((s) => s !== "USDTUSDT");
-      if (binanceSymbols.length === 0) return;
+      const binanceSymbols = cleanSymbols.filter((s) => s !== "USDTUSDT" && s !== "USDCUSDT");
+      if (binanceSymbols.length === 0) {
+        if (!cancelled) setStatus("live");
+        return;
+      }
 
       try {
         const results = await proxyCryptoPrices({ data: binanceSymbols });
@@ -116,7 +124,7 @@ export function useBinancePrices(symbols: string[] = DEFAULT_SYMBOLS) {
       if (!cancelled) {
         setStatus("error");
         cleanSymbols.forEach((sym) => {
-          const fb = FALLBACK_PRICES[sym] || FALLBACK_PRICES["BTCUSDT"];
+          const fb = FALLBACK_PRICES[sym];
           if (fb) updateTicker(sym, fb.price, fb.change);
         });
       }
@@ -126,7 +134,7 @@ export function useBinancePrices(symbols: string[] = DEFAULT_SYMBOLS) {
     const connectWebSocket = () => {
       try {
         const streamNames = cleanSymbols
-          .filter((s) => s !== "USDTUSDT" && s !== "MNTUSDT")
+          .filter((s) => s !== "USDTUSDT" && s !== "USDCUSDT" && s !== "MNTUSDT")
           .map((s) => `${s.toLowerCase()}@ticker`);
 
         if (streamNames.length === 0) return;
@@ -204,6 +212,8 @@ const BINANCE_KLINE_MAP: Record<string, string> = {
   "XRP/USD": "XRPUSDT",
   "ADA/USD": "ADAUSDT",
   "DOGE/USD": "DOGEUSDT",
+  "LTC/USD": "LTCUSDT",
+  "TRX/USD": "TRXUSDT",
   "MNT/USD": "MNTUSDT",
   BTCUSDT: "BTCUSDT",
   ETHUSDT: "ETHUSDT",
@@ -212,6 +222,8 @@ const BINANCE_KLINE_MAP: Record<string, string> = {
   XRPUSDT: "XRPUSDT",
   ADAUSDT: "ADAUSDT",
   DOGEUSDT: "DOGEUSDT",
+  LTCUSDT: "LTCUSDT",
+  TRXUSDT: "TRXUSDT",
   MNTUSDT: "MNTUSDT",
 };
 

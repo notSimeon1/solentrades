@@ -20,27 +20,15 @@ import {
   Circle as XCircle,
   Loader2,
   Search,
-  Bitcoin,
-  Coins,
   Shield,
   Receipt,
   CircleAlert as AlertCircle,
   Upload,
   ArrowLeft,
   ArrowRight,
-  Building2,
-  Landmark,
   Wallet as WalletIcon,
   TrendingDown,
-  Gift,
-  ExternalLink,
-  FileText,
-  Image as ImageIcon,
-  Flame,
-  Crown,
-  Zap,
   Trophy,
-  Percent,
   Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -57,8 +45,11 @@ type CryptoOption = {
   symbol: string;
   network: string;
   settingsKey: string;
-  icon: "btc" | "eth" | "usdt" | "xrp";
+  priceSymbol: string;
+  decimals: number;
+  fallbackWallet?: string;
 };
+
 const CRYPTOS: CryptoOption[] = [
   {
     id: "xrp",
@@ -66,15 +57,9 @@ const CRYPTOS: CryptoOption[] = [
     symbol: "XRP",
     network: "Ripple (XRPL)",
     settingsKey: "deposit_wallet_xrp",
-    icon: "xrp",
-  },
-  {
-    id: "usdt_bep20",
-    label: "Tether USD",
-    symbol: "USDT",
-    network: "BEP20 (BSC)",
-    settingsKey: "deposit_wallet_usdt_bep20",
-    icon: "usdt",
+    priceSymbol: "XRPUSDT",
+    decimals: 4,
+    fallbackWallet: "rEb8TK3gBgk5auZkwc6sHnwrGVJH8DuaLh",
   },
   {
     id: "usdt_trc20",
@@ -82,7 +67,26 @@ const CRYPTOS: CryptoOption[] = [
     symbol: "USDT",
     network: "TRC20 (Tron)",
     settingsKey: "deposit_wallet_usdt_trc20",
-    icon: "usdt",
+    priceSymbol: "USDTUSDT",
+    decimals: 2,
+  },
+  {
+    id: "usdt_bep20",
+    label: "Tether USD",
+    symbol: "USDT",
+    network: "BEP20 (BSC)",
+    settingsKey: "deposit_wallet_usdt_bep20",
+    priceSymbol: "USDTUSDT",
+    decimals: 2,
+  },
+  {
+    id: "usdt",
+    label: "Tether USD",
+    symbol: "USDT",
+    network: "ERC20 (Ethereum)",
+    settingsKey: "deposit_wallet_usdt",
+    priceSymbol: "USDTUSDT",
+    decimals: 2,
   },
   {
     id: "btc",
@@ -90,7 +94,8 @@ const CRYPTOS: CryptoOption[] = [
     symbol: "BTC",
     network: "Bitcoin",
     settingsKey: "deposit_wallet_btc",
-    icon: "btc",
+    priceSymbol: "BTCUSDT",
+    decimals: 6,
   },
   {
     id: "eth",
@@ -98,17 +103,64 @@ const CRYPTOS: CryptoOption[] = [
     symbol: "ETH",
     network: "ERC20",
     settingsKey: "deposit_wallet_eth",
-    icon: "eth",
+    priceSymbol: "ETHUSDT",
+    decimals: 5,
+  },
+  {
+    id: "sol",
+    label: "Solana",
+    symbol: "SOL",
+    network: "Solana (SPL)",
+    settingsKey: "deposit_wallet_sol",
+    priceSymbol: "SOLUSDT",
+    decimals: 4,
+  },
+  {
+    id: "bnb",
+    label: "BNB (Binance Coin)",
+    symbol: "BNB",
+    network: "BEP20 (BSC)",
+    settingsKey: "deposit_wallet_bnb",
+    priceSymbol: "BNBUSDT",
+    decimals: 4,
+  },
+  {
+    id: "usdc",
+    label: "USD Coin",
+    symbol: "USDC",
+    network: "ERC20 / BEP20",
+    settingsKey: "deposit_wallet_usdc",
+    priceSymbol: "USDCUSDT",
+    decimals: 2,
+  },
+  {
+    id: "ltc",
+    label: "Litecoin",
+    symbol: "LTC",
+    network: "Litecoin Native",
+    settingsKey: "deposit_wallet_ltc",
+    priceSymbol: "LTCUSDT",
+    decimals: 5,
+  },
+  {
+    id: "doge",
+    label: "Dogecoin",
+    symbol: "DOGE",
+    network: "Dogecoin",
+    settingsKey: "deposit_wallet_doge",
+    priceSymbol: "DOGEUSDT",
+    decimals: 2,
+  },
+  {
+    id: "trx",
+    label: "TRON",
+    symbol: "TRX",
+    network: "TRC20 (Tron)",
+    settingsKey: "deposit_wallet_trx",
+    priceSymbol: "TRXUSDT",
+    decimals: 2,
   },
 ];
-
-const CRYPTO_PRICE_SYMBOLS: Record<string, string> = {
-  xrp: "XRPUSDT",
-  btc: "BTCUSDT",
-  eth: "ETHUSDT",
-  usdt_bep20: "USDTUSDT",
-  usdt_trc20: "USDTUSDT",
-};
 
 type Step = "select" | "generating" | "instructions" | "review";
 
@@ -118,31 +170,18 @@ function DepositPage() {
   const navigate = useNavigate();
 
   const [step, setStep] = useState<Step>("select");
-  const [gatewayKind, setGatewayKind] = useState<"crypto" | "bank" | "giftcard" | null>(null);
   const [selectedCryptoId, setSelectedCryptoId] = useState<string>("");
-  const [selectedBankId, setSelectedBankId] = useState<string>("");
-  const [selectedGiftCardId, setSelectedGiftCardId] = useState<string>("");
   const [amount, setAmount] = useState("");
   const [txHash, setTxHash] = useState("");
 
-  // Single receipt for crypto / bank
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [uploadedUrl, setUploadedUrl] = useState<string>("");
   const [uploading, setUploading] = useState(false);
 
-  // Front & Back uploads for Gift Cards
-  const [giftCardFrontFile, setGiftCardFrontFile] = useState<File | null>(null);
-  const [uploadedFrontUrl, setUploadedFrontUrl] = useState<string>("");
-  const [uploadingFront, setUploadingFront] = useState(false);
-
-  const [giftCardBackFile, setGiftCardBackFile] = useState<File | null>(null);
-  const [uploadedBackUrl, setUploadedBackUrl] = useState<string>("");
-  const [uploadingBack, setUploadingBack] = useState(false);
-
   const [submitting, setSubmitting] = useState(false);
   const [search, setSearch] = useState("");
 
-  const { data: settings } = useQuery({
+  const { data: settings, isLoading: settingsLoading } = useQuery({
     queryKey: ["app_settings"],
     queryFn: async () => {
       const { data } = await supabase.from("app_settings").select("*");
@@ -153,6 +192,7 @@ function DepositPage() {
       return m;
     },
   });
+
   const { data: platformSettings } = useQuery({
     queryKey: ["platform_settings"],
     queryFn: async () => {
@@ -168,18 +208,17 @@ function DepositPage() {
       return m;
     },
   });
-  const { data: bankMethods } = useQuery({
-    queryKey: ["bank_methods_active"],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("bank_deposit_methods")
-        .select("*")
-        .eq("is_active", true)
-        .order("method_name");
-      return data ?? [];
-    },
-  });
-  const priceSymbols = useMemo(() => Array.from(new Set(Object.values(CRYPTO_PRICE_SYMBOLS))), []);
+
+  const configuredCryptos = useMemo(() => {
+    if (!settings) return [];
+    return CRYPTOS.filter((c) => {
+      const saved = settings[c.settingsKey]?.trim();
+      if (saved) return true;
+      return Boolean(c.fallbackWallet && settings[c.settingsKey] === undefined);
+    });
+  }, [settings]);
+
+  const priceSymbols = useMemo(() => Array.from(new Set(CRYPTOS.map((c) => c.priceSymbol))), []);
   const { tickers } = useBinancePrices(priceSymbols);
 
   const { data: deposits, refetch } = useQuery({
@@ -250,36 +289,40 @@ function DepositPage() {
   const gasFeeAmount = Number(((baseAmount * gasFeePercent) / 100).toFixed(2));
   const totalPayable = Number((baseAmount + gasFeeAmount).toFixed(2));
 
-  const selectedCrypto = CRYPTOS.find((c) => c.id === selectedCryptoId);
-  const selectedBank = (bankMethods ?? []).find((b: any) => b.id === selectedBankId);
-  const wallet = selectedCrypto ? settings?.[selectedCrypto.settingsKey] : undefined;
+  const selectedCrypto = configuredCryptos.find((c) => c.id === selectedCryptoId);
+  const wallet = selectedCrypto
+    ? settings?.[selectedCrypto.settingsKey]?.trim() || selectedCrypto.fallbackWallet
+    : undefined;
+
+  useEffect(() => {
+    if (selectedCryptoId && settings && !configuredCryptos.some((c) => c.id === selectedCryptoId)) {
+      setSelectedCryptoId("");
+    }
+  }, [selectedCryptoId, settings, configuredCryptos]);
 
   const receiveCryptoAmount = useMemo(() => {
     if (!selectedCrypto || totalPayable <= 0) return null;
-    const priceSymbol = CRYPTO_PRICE_SYMBOLS[selectedCrypto.id];
-    const price = priceSymbol ? (tickers[priceSymbol]?.price ?? 0) : 0;
+    if (selectedCrypto.symbol === "USDT" || selectedCrypto.symbol === "USDC") {
+      return totalPayable;
+    }
+    const price = tickers[selectedCrypto.priceSymbol]?.price ?? 0;
     if (price <= 0) return null;
     return totalPayable / price;
   }, [selectedCrypto, totalPayable, tickers]);
+
   const receiveLabel = useMemo(() => {
     if (!selectedCrypto) return "";
     if (receiveCryptoAmount == null) return "Waiting for live price…";
-    const decimals =
-      selectedCrypto.symbol === "BTC"
-        ? 6
-        : selectedCrypto.symbol === "ETH"
-          ? 5
-          : selectedCrypto.symbol === "XRP"
-            ? 4
-            : 2;
-    return `~${receiveCryptoAmount.toFixed(decimals)} ${selectedCrypto.symbol}`;
+    return `~${receiveCryptoAmount.toFixed(selectedCrypto.decimals)} ${selectedCrypto.symbol}`;
   }, [selectedCrypto, receiveCryptoAmount]);
 
   const filteredCryptos = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return CRYPTOS;
-    return CRYPTOS.filter((c) => `${c.label} ${c.symbol} ${c.network}`.toLowerCase().includes(q));
-  }, [search]);
+    if (!q) return configuredCryptos;
+    return configuredCryptos.filter((c) =>
+      `${c.label} ${c.symbol} ${c.network}`.toLowerCase().includes(q),
+    );
+  }, [search, configuredCryptos]);
 
   const onSearchChange = (val: string) => {
     setSearch(val);
@@ -313,34 +356,15 @@ function DepositPage() {
   }, [step]);
 
   const pickCrypto = (id: string) => {
-    setGatewayKind("crypto");
+    soundFX.playClick();
     setSelectedCryptoId(id);
-    setSelectedBankId("");
-    setSelectedGiftCardId("");
-  };
-  const pickBank = (id: string) => {
-    setGatewayKind("bank");
-    setSelectedBankId(id);
-    setSelectedCryptoId("");
-    setSelectedGiftCardId("");
-  };
-  const pickGiftCard = (id: string = "apple_gift_card") => {
-    setGatewayKind("giftcard");
-    setSelectedGiftCardId(id);
-    setSelectedCryptoId("");
-    setSelectedBankId("");
   };
 
   const goGenerate = () => {
     const base = Number(amount);
     if (!base || base <= 0) return toast.error("Enter a valid amount");
     if (base < minDeposit) return toast.error(`Minimum deposit is $${minDeposit}`);
-    if (!gatewayKind) return toast.error("Select a payment gateway");
-    if (gatewayKind === "crypto" && !selectedCryptoId)
-      return toast.error("Select a crypto network");
-    if (gatewayKind === "bank" && !selectedBankId) return toast.error("Select a bank");
-    if (gatewayKind === "giftcard" && !selectedGiftCardId)
-      return toast.error("Select a gift card option");
+    if (!selectedCryptoId || !selectedCrypto) return toast.error("Select a crypto network");
     setStep("generating");
   };
 
@@ -381,81 +405,27 @@ function DepositPage() {
     }
   };
 
-  const uploadGiftCardSide = async (f: File, side: "front" | "back") => {
-    if (!user) return;
-    if (side === "front") setUploadingFront(true);
-    else setUploadingBack(true);
-
-    try {
-      const urlToUse = await uploadFileToStorage(f);
-      if (side === "front") {
-        setUploadedFrontUrl(urlToUse);
-        setGiftCardFrontFile(f);
-        toast.success("Gift Card FRONT uploaded");
-      } else {
-        setUploadedBackUrl(urlToUse);
-        setGiftCardBackFile(f);
-        toast.success("Gift Card BACK uploaded");
-      }
-    } catch (err: any) {
-      toast.error(err.message ?? "Upload failed");
-    } finally {
-      if (side === "front") setUploadingFront(false);
-      else setUploadingBack(false);
-    }
-  };
-
   const submit = async () => {
-    if (gatewayKind === "giftcard") {
-      if (!uploadedFrontUrl || !uploadedBackUrl) {
-        return toast.error("Please upload both the FRONT and BACK of your gift card");
-      }
-    } else {
-      if (!uploadedUrl) return toast.error("Upload your payment receipt first");
-    }
-
-    if (gatewayKind === "crypto" && !txHash.trim())
-      return toast.error("Enter the on-chain transaction hash");
+    if (!selectedCrypto) return toast.error("Select a crypto network");
+    if (!uploadedUrl) return toast.error("Upload your payment receipt first");
+    if (!txHash.trim()) return toast.error("Enter the on-chain transaction hash");
     setSubmitting(true);
 
     const expiresAt = new Date(Date.now() + expiryHours * 3600000).toISOString();
-    const methodKey =
-      gatewayKind === "crypto"
-        ? selectedCryptoId
-        : gatewayKind === "bank"
-          ? `bank_${selectedBankId}`
-          : "apple_gift_card";
-
-    const currency =
-      gatewayKind === "crypto"
-        ? `${selectedCrypto?.symbol} ${selectedCrypto?.network}`
-        : gatewayKind === "bank"
-          ? `${selectedBank?.method_name ?? "Bank"} (USD)`
-          : "Apple Gift Card (USD)";
-
-    const finalReceiptUrl =
-      gatewayKind === "giftcard"
-        ? JSON.stringify({ front: uploadedFrontUrl, back: uploadedBackUrl, type: "giftcard" })
-        : uploadedUrl;
+    const currency = `${selectedCrypto.symbol} ${selectedCrypto.network}`;
 
     const { error } = await supabase.from("deposits").insert({
       user_id: user!.id,
       amount: totalPayable,
       crypto_currency: currency,
-      tx_hash:
-        gatewayKind === "crypto"
-          ? txHash.trim()
-          : gatewayKind === "giftcard"
-            ? "GiftCard-Apple"
-            : null,
-      payment_method:
-        gatewayKind === "crypto" ? "crypto" : gatewayKind === "bank" ? "bank" : "giftcard",
-      bank_method_id: gatewayKind === "bank" ? selectedBankId : null,
-      receipt_url: finalReceiptUrl,
+      tx_hash: txHash.trim(),
+      payment_method: "crypto",
+      bank_method_id: null,
+      receipt_url: uploadedUrl,
       base_amount: baseAmount,
       gas_fee_amount: gasFeeAmount,
       total_payable: totalPayable,
-      payment_method_key: methodKey,
+      payment_method_key: selectedCryptoId,
       expires_at: expiresAt,
     });
     if (error) {
@@ -481,14 +451,7 @@ function DepositPage() {
     setTxHash("");
     setReceiptFile(null);
     setUploadedUrl("");
-    setGiftCardFrontFile(null);
-    setUploadedFrontUrl("");
-    setGiftCardBackFile(null);
-    setUploadedBackUrl("");
-    setGatewayKind(null);
     setSelectedCryptoId("");
-    setSelectedBankId("");
-    setSelectedGiftCardId("");
     qc.invalidateQueries({ queryKey: ["my_deposits"] });
     qc.invalidateQueries({ queryKey: ["transactions"] });
     refetch();
@@ -507,7 +470,7 @@ function DepositPage() {
             <VipBadge tier={currentTier} size="md" />
           </div>
           <p className="text-sm text-muted-foreground">
-            Follow the guided wizard — pick a gateway, receive payment instructions, upload proof.
+            Crypto-only deposits — pick a network, send to the generated address, and upload proof.
           </p>
         </div>
       </div>
@@ -530,7 +493,7 @@ function DepositPage() {
           </div>
           <div className="text-slate-400">
             Total Deposited:{" "}
-            <strong className="text-emerald-400 font-mono">
+            <strong className="text-emerald-400 font-mono tabular-nums">
               ${cumulativeDeposits.toLocaleString()} USD
             </strong>
           </div>
@@ -559,7 +522,7 @@ function DepositPage() {
 
       <Stepper step={step} />
 
-      {/* STEP 1: SELECT GATEWAY + AMOUNT */}
+      {/* STEP 1: SELECT CRYPTO GATEWAY + AMOUNT */}
       {step === "select" && (
         <Card className="p-6 space-y-6 bg-morph">
           {/* TIERED DEPOSIT MATCH BONUS PRESETS */}
@@ -657,7 +620,7 @@ function DepositPage() {
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
             />
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground tabular-nums">
               Minimum deposit: ${minDeposit} · Processing fee: {gasFeePercent}%
             </p>
 
@@ -708,7 +671,7 @@ function DepositPage() {
                   </span>
                 </div>
               </div>
-              {gatewayKind === "crypto" && selectedCrypto && (
+              {selectedCrypto && (
                 <div className="rounded-xl border border-success/30 bg-success/5 p-4 space-y-2">
                   <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                     <TrendingDown className="h-3.5 w-3.5" /> You will receive
@@ -720,7 +683,7 @@ function DepositPage() {
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Live rate from CoinGecko. Final amount confirmed on settlement.
+                    Live market conversion rate. Final amount confirmed on settlement.
                   </p>
                 </div>
               )}
@@ -728,120 +691,78 @@ function DepositPage() {
           )}
 
           <div className="space-y-2">
-            <Label>Search asset / network</Label>
+            <Label>Search cryptocurrency / network</Label>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={search}
                 onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Search USDT, BTC, ETH, bank…"
+                placeholder="Search BTC, ETH, SOL, XRP, USDT…"
                 className="pl-9"
               />
             </div>
           </div>
 
           <div className="space-y-3">
-            <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-              <WalletIcon className="h-3.5 w-3.5" /> Crypto gateways
+            <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
+              <span className="flex items-center gap-2">
+                <WalletIcon className="h-3.5 w-3.5" /> Crypto deposit gateways
+              </span>
+              {!settingsLoading && (
+                <span className="text-[11px] font-mono tabular-nums">
+                  {configuredCryptos.length} active
+                </span>
+              )}
             </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <AnimatePresence mode="popLayout">
-                {filteredCryptos.map((c) => {
-                  const active = c.id === selectedCryptoId && gatewayKind === "crypto";
-                  return (
-                    <motion.button
-                      layout
-                      key={c.id}
-                      type="button"
-                      initial={{ opacity: 0, scale: 0.96 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.96 }}
-                      whileHover={{ y: -2 }}
-                      whileTap={{ scale: 0.98 }}
-                      onClick={() => pickCrypto(c.id)}
-                      className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${active ? "border-primary bg-accent/50 shadow-glow" : "border-border bg-surface hover:bg-accent/30"}`}
-                    >
-                      <CryptoIcon symbol={c.symbol} size="sm" />
-                      <div className="min-w-0">
-                        <div className="text-sm font-semibold">
-                          {c.symbol}{" "}
-                          <span className="text-xs font-normal text-muted-foreground">
-                            · {c.network}
-                          </span>
-                        </div>
-                        <div className="truncate text-xs text-muted-foreground">{c.label}</div>
-                      </div>
-                    </motion.button>
-                  );
-                })}
-              </AnimatePresence>
-            </div>
-          </div>
 
-          {!!bankMethods?.length && (
-            <div className="space-y-3">
-              <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                <Landmark className="h-3.5 w-3.5" /> Interbank / wire gateways
+            {settingsLoading ? (
+              <div className="flex items-center justify-center gap-2 rounded-xl border border-border bg-surface py-8 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin text-primary" /> Loading active crypto
+                gateways…
               </div>
+            ) : filteredCryptos.length === 0 ? (
+              <div className="rounded-xl border border-border bg-surface p-6 text-center text-sm text-muted-foreground">
+                {configuredCryptos.length === 0
+                  ? "No cryptocurrency deposit wallets are configured yet. Please contact support."
+                  : `No active cryptocurrencies match "${search}".`}
+              </div>
+            ) : (
               <div className="grid gap-2 sm:grid-cols-2">
-                {bankMethods.map((b: any) => {
-                  const active = b.id === selectedBankId && gatewayKind === "bank";
-                  return (
-                    <button
-                      key={b.id}
-                      type="button"
-                      onClick={() => pickBank(b.id)}
-                      className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${active ? "border-primary bg-accent/50 shadow-glow" : "border-border bg-surface hover:bg-accent/30"}`}
-                    >
-                      <div
-                        className={`flex h-9 w-9 items-center justify-center rounded-lg ${active ? "bg-blue-600 text-white" : "bg-surface-elevated text-foreground"}`}
+                <AnimatePresence mode="popLayout">
+                  {filteredCryptos.map((c) => {
+                    const active = c.id === selectedCryptoId;
+                    return (
+                      <motion.button
+                        layout
+                        key={c.id}
+                        type="button"
+                        initial={{ opacity: 0, scale: 0.96 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.96 }}
+                        whileHover={{ y: -2 }}
+                        whileTap={{ scale: 0.98 }}
+                        onClick={() => pickCrypto(c.id)}
+                        className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${active ? "border-primary bg-accent/50 shadow-glow" : "border-border bg-surface hover:bg-accent/30"}`}
                       >
-                        <Building2 className="h-4 w-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-sm font-semibold truncate">{b.method_name}</div>
-                        <div className="truncate text-xs text-muted-foreground">
-                          {b.method_type ?? "Bank transfer"}
+                        <CryptoIcon symbol={c.symbol} size="sm" />
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold">
+                            {c.symbol}{" "}
+                            <span className="text-xs font-normal text-muted-foreground">
+                              · {c.network}
+                            </span>
+                          </div>
+                          <div className="truncate text-xs text-muted-foreground">{c.label}</div>
                         </div>
-                      </div>
-                    </button>
-                  );
-                })}
+                      </motion.button>
+                    );
+                  })}
+                </AnimatePresence>
               </div>
-            </div>
-          )}
-
-          {/* GIFT CARDS GATEWAY */}
-          <div className="space-y-3">
-            <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-              <Gift className="h-3.5 w-3.5" /> Gift card gateways
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => pickGiftCard("apple_gift_card")}
-                className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${
-                  gatewayKind === "giftcard" && selectedGiftCardId === "apple_gift_card"
-                    ? "border-primary bg-accent/50 shadow-glow"
-                    : "border-border bg-surface hover:bg-accent/30"
-                }`}
-              >
-                <div
-                  className={`flex h-9 w-9 items-center justify-center rounded-lg ${gatewayKind === "giftcard" ? "bg-blue-600 text-white" : "bg-surface-elevated text-foreground"}`}
-                >
-                  <Gift className="h-4 w-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold truncate">Apple Gift Card</div>
-                  <div className="truncate text-xs text-muted-foreground">
-                    Buy online at Apple & upload front/back
-                  </div>
-                </div>
-              </button>
-            </div>
+            )}
           </div>
 
-          <Button onClick={goGenerate} className="w-full">
+          <Button onClick={goGenerate} className="w-full" disabled={settingsLoading}>
             Continue <ArrowRight className="ml-2 h-4 w-4" />
           </Button>
         </Card>
@@ -851,10 +772,10 @@ function DepositPage() {
       {step === "generating" && (
         <Card className="p-10 bg-morph text-center space-y-4">
           <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
-          <h2 className="text-xl font-semibold">Generating secure payment gateway…</h2>
+          <h2 className="text-xl font-semibold">Generating secure crypto gateway…</h2>
           <p className="text-sm text-muted-foreground">
-            Provisioning a one-time settlement address, verifying network liquidity and locking your
-            rate.
+            Provisioning your {selectedCrypto?.symbol ?? "crypto"} settlement address, verifying
+            network liquidity and locking your rate.
           </p>
           <div className="mx-auto max-w-md h-1.5 overflow-hidden rounded-full bg-border">
             <motion.div
@@ -868,7 +789,7 @@ function DepositPage() {
       )}
 
       {/* STEP 3: INSTRUCTIONS + PROOF UPLOAD */}
-      {step === "instructions" && (
+      {step === "instructions" && selectedCrypto && (
         <Card className="p-6 bg-morph space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-sm">
@@ -878,250 +799,112 @@ function DepositPage() {
                 <span className="text-primary tabular-nums">${totalPayable.toFixed(2)}</span>
               </span>
             </div>
-            <div className="flex items-center gap-2 rounded-full border border-destructive/40 bg-destructive/10 px-3 py-1 text-xs font-semibold text-destructive">
+            <div className="flex items-center gap-2 rounded-full border border-destructive/40 bg-destructive/10 px-3 py-1 text-xs font-semibold text-destructive tabular-nums">
               <Clock className="h-3.5 w-3.5" /> Expires in {hh}:{mm}:{ss}
             </div>
           </div>
 
-          {gatewayKind === "crypto" && selectedCrypto && (
-            <div className="space-y-3 rounded-xl border border-dashed border-border bg-surface p-4">
+          <div className="space-y-3 rounded-xl border border-dashed border-border bg-surface p-4">
+            <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-medium text-muted-foreground">
                 Send {selectedCrypto.symbol} ({selectedCrypto.network}) to:
               </p>
-              <div className="flex items-center gap-2">
-                <code className="flex-1 break-all rounded-md bg-background px-3 py-2 text-xs font-mono">
-                  {wallet ||
-                    (selectedCrypto.symbol === "XRP"
-                      ? "rEb8TK3gBgk5auZkwc6sHnwrGVJH8DuaLh"
-                      : "Address not set — contact support")}
-                </code>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    const addr =
-                      wallet ||
-                      (selectedCrypto.symbol === "XRP" ? "rEb8TK3gBgk5auZkwc6sHnwrGVJH8DuaLh" : "");
-                    if (addr) {
-                      navigator.clipboard.writeText(addr);
-                      toast.success("Copied XRP Address");
-                    }
-                  }}
-                >
-                  <Copy className="h-4 w-4" />
-                </Button>
-              </div>
-
-              {selectedCrypto.symbol === "XRP" && (
-                <div className="rounded-lg border border-sky-500/30 bg-sky-500/5 p-3 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-sky-400">
-                      Destination Tag / Memo (Required):
-                    </span>
-                    <span className="text-[11px] text-muted-foreground">XRPL Ledger Tag</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <code className="flex-1 rounded-md bg-background px-3 py-1.5 text-xs font-mono font-bold text-sky-300">
-                      {settings?.deposit_tag_xrp || "849201"}
-                    </code>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-7 text-xs border-sky-500/40 text-sky-400 hover:bg-sky-500/10"
-                      onClick={() => {
-                        const tag = settings?.deposit_tag_xrp || "849201";
-                        navigator.clipboard.writeText(tag);
-                        toast.success("Destination Tag Copied");
-                      }}
-                    >
-                      <Copy className="h-3.5 w-3.5 mr-1" /> Copy Tag
-                    </Button>
-                  </div>
-                  <p className="text-[10px] text-muted-foreground">
-                    ⚡ Make sure to include this Destination Tag so your XRP deposit is credited
-                    instantly.
-                  </p>
-                </div>
-              )}
-
-              <div>
-                <Label>Transaction hash</Label>
-                <Input
-                  placeholder="0x… or XRP ledger tx id"
-                  value={txHash}
-                  onChange={(e) => setTxHash(e.target.value)}
-                />
-              </div>
-            </div>
-          )}
-
-          {gatewayKind === "bank" && selectedBank && (
-            <div className="space-y-2 rounded-xl border border-dashed border-border bg-surface p-4">
-              <p className="text-xs font-medium text-muted-foreground">
-                Wire {selectedBank.method_name} instructions
-              </p>
-              <InfoRow label="Account name" value={selectedBank.account_name} />
-              <InfoRow label="Account number" value={selectedBank.account_number} />
-              <InfoRow label="Routing / sort" value={selectedBank.routing_number} />
-              <InfoRow label="SWIFT / BIC" value={selectedBank.swift_code} />
-              <InfoRow label="Bank address" value={selectedBank.bank_address} />
-              {selectedBank.notes && (
-                <p className="pt-2 text-xs text-muted-foreground border-t border-border">
-                  {selectedBank.notes}
-                </p>
-              )}
-            </div>
-          )}
-
-          {gatewayKind === "giftcard" && (
-            <div className="space-y-4 rounded-xl border border-dashed border-primary/40 bg-primary/5 p-4">
-              <div className="flex items-center gap-2 text-sm font-bold text-foreground">
-                <Gift className="h-4 w-4 text-primary" /> Purchase Apple Gift Card
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Please purchase an official Apple Gift Card for the total payable amount of{" "}
-                <span className="font-semibold text-primary tabular-nums">
-                  ${totalPayable.toFixed(2)}
+              {receiveCryptoAmount != null && (
+                <span className="text-xs font-semibold text-success tabular-nums">
+                  {receiveLabel}
                 </span>
-                .
-              </p>
-
-              <div>
-                <a
-                  href="https://www.apple.com/shop/buy-giftcard/giftcard"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-xs font-bold text-primary-foreground shadow-md hover:bg-primary/90 transition-all"
-                >
-                  Buy Apple Gift Card <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              </div>
-
-              <div className="rounded-lg bg-surface/80 p-3 space-y-1.5 text-xs text-muted-foreground border border-border">
-                <div className="font-semibold text-foreground">Instructions on how to deposit:</div>
-                <ol className="list-decimal list-inside space-y-1">
-                  <li>
-                    Click the button above to open Apple's official gift card store in a new tab.
-                  </li>
-                  <li>
-                    Purchase an Apple Gift Card matching your exact deposit amount:{" "}
-                    <strong>${totalPayable.toFixed(2)}</strong>.
-                  </li>
-                  <li>
-                    When you are done, snap a clear photo or take a screenshot of both the{" "}
-                    <strong>FRONT</strong> and <strong>BACK</strong> of the gift card.
-                  </li>
-                  <li>
-                    Ensure the code, claim PIN, or numbers on the back are completely readable.
-                  </li>
-                  <li>
-                    Upload both the Front and Back images below, then click{" "}
-                    <strong>Submit deposit request</strong>.
-                  </li>
-                </ol>
-              </div>
+              )}
             </div>
-          )}
-
-          {/* PROOF UPLOADS */}
-          {gatewayKind === "giftcard" ? (
-            <div className="space-y-4 rounded-xl border border-primary/30 bg-primary/5 p-4">
-              <Label className="flex items-center gap-2 text-sm font-semibold">
-                <Upload className="h-4 w-4 text-primary" /> Gift Card Front & Back Proofs{" "}
-                <span className="text-destructive">*</span>
-              </Label>
-              <p className="text-xs text-muted-foreground">
-                Please upload clear photos or screenshots of both the front and back of your gift
-                card.
-              </p>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                {/* FRONT UPLOAD */}
-                <div className="space-y-1.5 rounded-lg border border-border bg-surface p-3">
-                  <Label className="text-xs font-medium text-foreground flex items-center gap-1.5">
-                    <ImageIcon className="h-3.5 w-3.5 text-primary" /> Gift Card FRONT{" "}
-                    <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    type="file"
-                    accept="image/*"
-                    disabled={uploadingFront}
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) uploadGiftCardSide(f, "front");
-                    }}
-                  />
-                  {uploadingFront && (
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <Loader2 className="h-3 w-3 animate-spin" /> Uploading front…
-                    </div>
-                  )}
-                  {giftCardFrontFile && !uploadingFront && (
-                    <div className="flex items-center gap-2 text-xs text-success font-medium">
-                      <CheckCircle2 className="h-3.5 w-3.5" /> Front: {giftCardFrontFile.name}
-                    </div>
-                  )}
-                </div>
-
-                {/* BACK UPLOAD */}
-                <div className="space-y-1.5 rounded-lg border border-border bg-surface p-3">
-                  <Label className="text-xs font-medium text-foreground flex items-center gap-1.5">
-                    <ImageIcon className="h-3.5 w-3.5 text-primary" /> Gift Card BACK (with PIN){" "}
-                    <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    type="file"
-                    accept="image/*"
-                    disabled={uploadingBack}
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) uploadGiftCardSide(f, "back");
-                    }}
-                  />
-                  {uploadingBack && (
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <Loader2 className="h-3 w-3 animate-spin" /> Uploading back…
-                    </div>
-                  )}
-                  {giftCardBackFile && !uploadingBack && (
-                    <div className="flex items-center gap-2 text-xs text-success font-medium">
-                      <CheckCircle2 className="h-3.5 w-3.5" /> Back: {giftCardBackFile.name}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-4">
-              <Label className="flex items-center gap-2 text-sm">
-                <Upload className="h-4 w-4 text-primary" /> Payment receipt{" "}
-                <span className="text-destructive">*</span>
-              </Label>
-              <p className="text-xs text-muted-foreground">
-                Upload a screenshot of your payment. Required before submission — your wallet will
-                be credited upon confirmation.
-              </p>
-              <Input
-                type="file"
-                accept="image/*,application/pdf"
-                disabled={uploading}
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) uploadReceipt(f);
+            <div className="flex items-center gap-2">
+              <code className="flex-1 break-all rounded-md bg-background px-3 py-2 text-xs font-mono">
+                {wallet || "Address not set — contact support"}
+              </code>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!wallet}
+                onClick={() => {
+                  if (wallet) {
+                    navigator.clipboard.writeText(wallet);
+                    toast.success(`Copied ${selectedCrypto.symbol} Address`);
+                  }
                 }}
-              />
-              {uploading && (
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <Loader2 className="h-3 w-3 animate-spin" /> Uploading…
-                </div>
-              )}
-              {receiptFile && !uploading && (
-                <div className="flex items-center gap-2 text-xs text-success">
-                  <CheckCircle2 className="h-3 w-3" /> {receiptFile.name}
-                </div>
-              )}
+              >
+                <Copy className="h-4 w-4" />
+              </Button>
             </div>
-          )}
+
+            {selectedCrypto.symbol === "XRP" && (
+              <div className="rounded-lg border border-sky-500/30 bg-sky-500/5 p-3 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-sky-400">
+                    Destination Tag / Memo (Required):
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">XRPL Ledger Tag</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <code className="flex-1 rounded-md bg-background px-3 py-1.5 text-xs font-mono font-bold text-sky-300">
+                    {settings?.deposit_tag_xrp || "849201"}
+                  </code>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-xs border-sky-500/40 text-sky-400 hover:bg-sky-500/10"
+                    onClick={() => {
+                      const tag = settings?.deposit_tag_xrp || "849201";
+                      navigator.clipboard.writeText(tag);
+                      toast.success("Destination Tag Copied");
+                    }}
+                  >
+                    <Copy className="h-3.5 w-3.5 mr-1" /> Copy Tag
+                  </Button>
+                </div>
+                <p className="text-[10px] text-muted-foreground">
+                  Make sure to include this Destination Tag so your XRP deposit is credited
+                  instantly.
+                </p>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <Label>Transaction hash</Label>
+              <Input
+                placeholder={`0x… or ${selectedCrypto.symbol} on-chain tx id`}
+                value={txHash}
+                onChange={(e) => setTxHash(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-4">
+            <Label className="flex items-center gap-2 text-sm">
+              <Upload className="h-4 w-4 text-primary" /> Payment receipt{" "}
+              <span className="text-destructive">*</span>
+            </Label>
+            <p className="text-xs text-muted-foreground">
+              Upload a screenshot of your transfer. Required before submission — your wallet will be
+              credited upon confirmation.
+            </p>
+            <Input
+              type="file"
+              accept="image/*,application/pdf"
+              disabled={uploading}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) uploadReceipt(f);
+              }}
+            />
+            {uploading && (
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Loader2 className="h-3 w-3 animate-spin" /> Uploading…
+              </div>
+            )}
+            {receiptFile && !uploading && (
+              <div className="flex items-center gap-2 text-xs text-success">
+                <CheckCircle2 className="h-3 w-3" /> {receiptFile.name}
+              </div>
+            )}
+          </div>
 
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setStep("select")} className="flex-1">
@@ -1129,12 +912,7 @@ function DepositPage() {
             </Button>
             <Button
               onClick={submit}
-              disabled={
-                submitting ||
-                (gatewayKind === "giftcard"
-                  ? uploadingFront || uploadingBack || !uploadedFrontUrl || !uploadedBackUrl
-                  : uploading || !uploadedUrl || (gatewayKind === "crypto" && !txHash.trim()))
-              }
+              disabled={submitting || uploading || !uploadedUrl || !txHash.trim()}
               className="flex-1"
             >
               {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -1166,7 +944,7 @@ function DepositPage() {
                     </span>
                   </div>
                   {d.base_amount && d.gas_fee_amount != null && (
-                    <div className="text-xs text-muted-foreground">
+                    <div className="text-xs text-muted-foreground tabular-nums">
                       Base: ${Number(d.base_amount).toFixed(2)} + Fee: $
                       {Number(d.gas_fee_amount).toFixed(2)}
                     </div>
@@ -1205,7 +983,7 @@ function DepositPage() {
 
 function Stepper({ step }: { step: Step }) {
   const items: { id: Step; label: string }[] = [
-    { id: "select", label: "Select gateway" },
+    { id: "select", label: "Select crypto" },
     { id: "generating", label: "Generate" },
     { id: "instructions", label: "Pay & upload" },
   ];
@@ -1229,28 +1007,6 @@ function Stepper({ step }: { step: Step }) {
           )}
         </div>
       ))}
-    </div>
-  );
-}
-
-function InfoRow({ label, value }: { label: string; value?: string | null }) {
-  if (!value) return null;
-  return (
-    <div className="flex items-start justify-between gap-3 text-sm">
-      <span className="text-muted-foreground">{label}</span>
-      <div className="flex items-center gap-2 max-w-[60%]">
-        <code className="break-all rounded bg-background px-2 py-1 text-xs font-mono">{value}</code>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            navigator.clipboard.writeText(value);
-            toast.success("Copied");
-          }}
-        >
-          <Copy className="h-3.5 w-3.5" />
-        </Button>
-      </div>
     </div>
   );
 }

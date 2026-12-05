@@ -645,7 +645,7 @@ function AuthPage() {
                 Experience institutional execution in 60 seconds
               </h4>
               <p className="text-xs text-muted-foreground">
-                Zero deposit fees · Instant crypto &amp; fiat funding · 24/7 desk support
+                Zero deposit fees · Instant crypto funding · 24/7 desk support
               </p>
             </div>
             <div className="flex items-center gap-2.5 shrink-0">
@@ -822,7 +822,7 @@ const WHY_ITEMS = [
   {
     icon: ShieldCheck,
     title: "Regulated custody",
-    body: "95% of client crypto is held in insured, geographically-distributed cold storage. Fiat sits in segregated tier-1 bank accounts.",
+    body: "95% of client crypto is held in insured, geographically-distributed multi-sig cold storage with real-time on-chain auditability.",
   },
   {
     icon: Zap,
@@ -862,7 +862,7 @@ const WHY_ITEMS = [
   {
     icon: Globe,
     title: "Globally available",
-    body: "Onboard in 140+ countries. Deposit via XRP (XRPL), bank wire, card, USDT (TRC20/BEP20), BTC and ETH.",
+    body: "Onboard in 140+ countries. Deposit via XRP (XRPL), SOL, BTC, ETH, BNB, USDT (TRC20/BEP20), USDC, LTC, DOGE and TRX.",
   },
 ];
 

@@ -114,6 +114,42 @@ const XrpLogo: React.FC<{ className?: string }> = ({ className = "w-[55%] h-[55%
   </svg>
 );
 
+/* USD Coin (USDC) Vector SVG */
+const UsdcLogo: React.FC<{ className?: string }> = ({ className = "w-full h-full" }) => (
+  <svg viewBox="0 0 200 200" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="100" cy="100" r="100" fill="#2775CA" />
+    <path
+      d="M100 32c-37.5 0-68 30.5-68 68s30.5 68 68 68 68-30.5 68-68-30.5-68-68-68zm0 124c-30.9 0-56-25.1-56-56s25.1-56 56-56 56 25.1 56 56-25.1 56-56 56z"
+      fill="#FFFFFF"
+      fillOpacity="0.22"
+    />
+    <path
+      d="M104.5 133.5V145h-9v-11.3c-12.5-1.7-21.3-8.7-22.5-19.5h12.2c1.1 5.8 5.9 9.5 14.3 9.5 8.5 0 13.3-3.5 13.3-8.8 0-4.9-3.6-7.6-14.6-9.8-15.6-3.1-23.5-8.4-23.5-19.4 0-10.3 8.1-17.6 20.8-19.3V55h9v11.3c11.3 1.7 19.3 8.4 20.6 18.4h-12c-1.1-5.1-5.4-8.4-12.7-8.4-7.8 0-12.4 3.4-12.4 8.3 0 4.7 3.7 7.1 14.4 9.2 15.8 3.2 23.7 8.5 23.7 20.1 0 10.7-8.4 18.1-21.6 19.6z"
+      fill="#FFFFFF"
+    />
+  </svg>
+);
+
+/* Litecoin (LTC) Vector SVG */
+const LtcLogo: React.FC<{ className?: string }> = ({ className = "w-full h-full" }) => (
+  <svg viewBox="0 0 200 200" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="100" cy="100" r="100" fill="#345D9D" />
+    <path
+      d="M84.4 132.4l7.6-28.5 17.8-6.5 4.4-16.5-17.8 6.5 12.2-45.4H80.8L64.6 102.4l-13.9 5.1-4.4 16.5 13.9-5.1-7.8 29.1h95.1l5.6-15.6H84.4z"
+      fill="#FFFFFF"
+    />
+  </svg>
+);
+
+/* TRON (TRX) Vector SVG */
+const TrxLogo: React.FC<{ className?: string }> = ({ className = "w-[62%] h-[62%]" }) => (
+  <svg viewBox="0 0 200 200" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M28 32l144 26-66 114L28 32zm18 17l57 101 51-88-108-13z" fill="#FF060A" />
+    <path d="M106 87l58-22-58 95V87z" fill="#FF4D50" fillOpacity="0.85" />
+    <path d="M36 42l70 45-4 76L36 42z" fill="#FF060A" fillOpacity="0.7" />
+  </svg>
+);
+
 export const CryptoIcon: React.FC<CryptoIconProps> = ({ symbol, className = "", size = "md" }) => {
   const cleanSym = symbol.replace(/USDT|USD|\/USDT/g, "").toUpperCase() || "BTC";
 
@@ -181,6 +217,39 @@ export const CryptoIcon: React.FC<CryptoIconProps> = ({ symbol, className = "", 
         title="XRP"
       >
         <XrpLogo />
+      </div>
+    );
+  }
+
+  if (cleanSym === "USDC") {
+    return (
+      <div
+        className={`inline-flex shrink-0 items-center justify-center rounded-full overflow-hidden shadow-md shadow-blue-500/20 ${sizeStyle} ${className}`}
+        title="USD Coin"
+      >
+        <UsdcLogo className="w-full h-full" />
+      </div>
+    );
+  }
+
+  if (cleanSym === "LTC" || cleanSym === "LITECOIN") {
+    return (
+      <div
+        className={`inline-flex shrink-0 items-center justify-center rounded-full overflow-hidden shadow-md shadow-blue-500/20 ${sizeStyle} ${className}`}
+        title="Litecoin"
+      >
+        <LtcLogo className="w-full h-full" />
+      </div>
+    );
+  }
+
+  if (cleanSym === "TRX" || cleanSym === "TRON") {
+    return (
+      <div
+        className={`inline-flex shrink-0 items-center justify-center rounded-full border border-red-500/40 bg-[#1B0B0E] shadow-md shadow-red-500/20 ${sizeStyle} ${className}`}
+        title="TRON"
+      >
+        <TrxLogo />
       </div>
     );
   }

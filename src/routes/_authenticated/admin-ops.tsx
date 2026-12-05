@@ -726,131 +726,139 @@ function PaymentsTab() {
         </div>
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
-          {(methods ?? []).map((m: any) => (
-            <Card key={m.id} className="space-y-3 p-4">
-              <div className="flex items-center justify-between gap-2">
+          {(methods ?? [])
+            .filter((m: any) => !/bank|wire/i.test(`${m.method_key} ${m.method_name}`))
+            .map((m: any) => (
+              <Card key={m.id} className="space-y-3 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-md bg-primary/15 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-primary">
+                      {m.method_key}
+                    </span>
+                    <Input
+                      className="h-8 w-40"
+                      value={val(m, "method_name")}
+                      onChange={(e) => set(m.method_key, "method_name", e.target.value)}
+                    />
+                  </div>
+                  <Badge
+                    className={
+                      (draft[m.method_key]?.is_active ?? m.is_active)
+                        ? "bg-success text-success-foreground"
+                        : ""
+                    }
+                    variant={
+                      (draft[m.method_key]?.is_active ?? m.is_active) ? "default" : "secondary"
+                    }
+                  >
+                    {(draft[m.method_key]?.is_active ?? m.is_active) ? "Active" : "Hidden"}
+                  </Badge>
+                </div>
+
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div>
+                    <label className="text-xs text-muted-foreground">Field label</label>
+                    <Input
+                      className="mt-1 h-9"
+                      value={val(m, "identifier_label")}
+                      onChange={(e) => set(m.method_key, "identifier_label", e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs text-muted-foreground">
+                      Recipient / account name
+                    </label>
+                    <Input
+                      className="mt-1 h-9"
+                      value={val(m, "recipient_name")}
+                      onChange={(e) => set(m.method_key, "recipient_name", e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs text-muted-foreground">
+                    Account detail / wallet address / tag
+                  </label>
+                  <div className="mt-1 flex gap-2">
+                    <Input
+                      className="h-9 font-mono text-xs"
+                      value={val(m, "identifier")}
+                      onChange={(e) => set(m.method_key, "identifier", e.target.value)}
+                    />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        navigator.clipboard.writeText(String(val(m, "identifier")));
+                        toast.success("Copied");
+                      }}
+                    >
+                      Copy
+                    </Button>
+                  </div>
+                </div>
+
+                {m.method_key === "cash_app" && (
+                  <div>
+                    <label className="text-xs text-muted-foreground">
+                      Cash App Link (clickable URL)
+                    </label>
+                    <Input
+                      className="mt-1 h-9"
+                      placeholder="https://cash.app/$yourname"
+                      value={val(m, "cash_app_link")}
+                      onChange={(e) => set(m.method_key, "cash_app_link", e.target.value)}
+                    />
+                  </div>
+                )}
+
+                <div className="rounded-lg border border-border bg-surface p-3 text-xs">
+                  <div className="mb-1 font-semibold text-muted-foreground">User-side preview</div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">{val(m, "identifier_label")}</span>
+                    <span className="font-mono font-semibold">{val(m, "identifier") || "—"}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Recipient</span>
+                    <span className="font-semibold">{val(m, "recipient_name") || "—"}</span>
+                  </div>
+                  {m.method_key === "cash_app" && val(m, "cash_app_link") && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Link</span>
+                      <span className="font-semibold text-primary">{val(m, "cash_app_link")}</span>
+                    </div>
+                  )}
+                </div>
+
                 <div className="flex items-center gap-2">
-                  <span className="rounded-md bg-primary/15 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-primary">
-                    {m.method_key}
-                  </span>
-                  <Input
-                    className="h-8 w-40"
-                    value={val(m, "method_name")}
-                    onChange={(e) => set(m.method_key, "method_name", e.target.value)}
-                  />
-                </div>
-                <Badge
-                  className={
-                    (draft[m.method_key]?.is_active ?? m.is_active)
-                      ? "bg-success text-success-foreground"
-                      : ""
-                  }
-                  variant={
-                    (draft[m.method_key]?.is_active ?? m.is_active) ? "default" : "secondary"
-                  }
-                >
-                  {(draft[m.method_key]?.is_active ?? m.is_active) ? "Active" : "Hidden"}
-                </Badge>
-              </div>
-
-              <div className="grid gap-2 sm:grid-cols-2">
-                <div>
-                  <label className="text-xs text-muted-foreground">Field label</label>
-                  <Input
-                    className="mt-1 h-9"
-                    value={val(m, "identifier_label")}
-                    onChange={(e) => set(m.method_key, "identifier_label", e.target.value)}
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-muted-foreground">Recipient / account name</label>
-                  <Input
-                    className="mt-1 h-9"
-                    value={val(m, "recipient_name")}
-                    onChange={(e) => set(m.method_key, "recipient_name", e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-xs text-muted-foreground">
-                  Account detail / wallet address / tag
-                </label>
-                <div className="mt-1 flex gap-2">
-                  <Input
-                    className="h-9 font-mono text-xs"
-                    value={val(m, "identifier")}
-                    onChange={(e) => set(m.method_key, "identifier", e.target.value)}
-                  />
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => {
-                      navigator.clipboard.writeText(String(val(m, "identifier")));
-                      toast.success("Copied");
-                    }}
+                    onClick={() =>
+                      set(
+                        m.method_key,
+                        "is_active",
+                        !(draft[m.method_key]?.is_active ?? m.is_active),
+                      )
+                    }
                   >
-                    Copy
+                    {(draft[m.method_key]?.is_active ?? m.is_active) ? "Set hidden" : "Set active"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="ml-auto bg-gradient-hero"
+                    disabled={busy === m.method_key}
+                    onClick={() => save(m)}
+                  >
+                    {busy === m.method_key ? (
+                      <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+                    ) : null}{" "}
+                    Save changes
                   </Button>
                 </div>
-              </div>
-
-              {m.method_key === "cash_app" && (
-                <div>
-                  <label className="text-xs text-muted-foreground">
-                    Cash App Link (clickable URL)
-                  </label>
-                  <Input
-                    className="mt-1 h-9"
-                    placeholder="https://cash.app/$yourname"
-                    value={val(m, "cash_app_link")}
-                    onChange={(e) => set(m.method_key, "cash_app_link", e.target.value)}
-                  />
-                </div>
-              )}
-
-              <div className="rounded-lg border border-border bg-surface p-3 text-xs">
-                <div className="mb-1 font-semibold text-muted-foreground">User-side preview</div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">{val(m, "identifier_label")}</span>
-                  <span className="font-mono font-semibold">{val(m, "identifier") || "—"}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Recipient</span>
-                  <span className="font-semibold">{val(m, "recipient_name") || "—"}</span>
-                </div>
-                {m.method_key === "cash_app" && val(m, "cash_app_link") && (
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Link</span>
-                    <span className="font-semibold text-primary">{val(m, "cash_app_link")}</span>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    set(m.method_key, "is_active", !(draft[m.method_key]?.is_active ?? m.is_active))
-                  }
-                >
-                  {(draft[m.method_key]?.is_active ?? m.is_active) ? "Set hidden" : "Set active"}
-                </Button>
-                <Button
-                  size="sm"
-                  className="ml-auto bg-gradient-hero"
-                  disabled={busy === m.method_key}
-                  onClick={() => save(m)}
-                >
-                  {busy === m.method_key ? (
-                    <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
-                  ) : null}{" "}
-                  Save changes
-                </Button>
-              </div>
-            </Card>
-          ))}
+              </Card>
+            ))}
         </div>
       )}
     </div>
